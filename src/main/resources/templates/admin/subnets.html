@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Subnet Aggregates</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}">
+    <script defer th:src="@{/admin/charts.js}"></script>
+    <script defer th:src="@{/admin/tables.js}"></script>
+</head>
+<body>
+<div class="shell">
+    <div th:replace="~{admin/fragments :: sidebar('subnets')}"></div>
+    <main class="content">
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Subnet Aggregates</h2>
+                <form class="filter-form" method="get" th:action="@{/admin/ip-region/subnets}">
+                    <input type="text" name="asn" placeholder="ASN" th:value="${asnFilter}">
+                    <input type="text" name="subnet" placeholder="Subnet" th:value="${subnetFilter}">
+                    <input type="text" name="ip" placeholder="IP" th:value="${ipFilter}">
+                    <input type="text" name="country" placeholder="Country / region" th:value="${countryFilter}">
+                    <select name="sort">
+                        <option value="obs_desc" th:selected="${sortFilter == null or sortFilter == 'obs_desc'}">Most checks</option>
+                        <option value="obs_asc" th:selected="${sortFilter == 'obs_asc'}">Least checks</option>
+                        <option value="country_asc" th:selected="${sortFilter == 'country_asc'}">Country A-Z</option>
+                        <option value="country_desc" th:selected="${sortFilter == 'country_desc'}">Country Z-A</option>
+                        <option value="asn_asc" th:selected="${sortFilter == 'asn_asc'}">ASN A-Z</option>
+                    </select>
+                    <button type="submit">Apply Filter</button>
+                </form>
+            </div>
+            <div class="table-scroll">
+                <table class="sortable-table">
+                    <thead><tr><th>ASN</th><th>ASN Name</th><th>Subnet</th><th>Family</th><th>Preferred Region</th><th>Preferred %</th><th>Obs</th><th>Detail</th></tr></thead>
+                    <tbody>
+                    <tr th:each="item : ${subnets}">
+                        <td th:text="${item.asn}">64500</td>
+                        <td th:text="${item.asnName}">ISP</td>
+                        <td th:text="${item.subnet}">203.0.113.0/24</td>
+                        <td th:text="${item.family}">IPV4</td>
+                        <td th:data-sort-value="${item.countryStats.isEmpty() ? '' : item.countryStats.get(0).countryCode}">
+                            <span th:if="${!item.countryStats.isEmpty()}" th:text="${item.countryStats.get(0).countryName + ' (' + item.countryStats.get(0).countryCode + ')'}">United States (US)</span>
+                            <span th:if="${item.countryStats.isEmpty()}">N/A</span>
+                        </td>
+                        <td th:data-sort-value="${item.preferredRegionPercent}">
+                            <div class="confidence-cell">
+                                <div class="confidence-track"><div class="confidence-fill" th:style="'width:' + ${item.preferredRegionPercent} + '%' "></div></div>
+                                <span class="confidence-value" th:text="${item.preferredRegionPercent + '%'}">100%</span>
+                            </div>
+                        </td>
+                        <td th:data-sort-value="${item.observationCount}" th:text="${item.observationCount}">2</td>
+                        <td><a class="pill link-pill" th:href="@{/admin/ip-region/subnets/{asn}/{subnet}(asn=${item.asn},subnet=${subnetLinkEncoder.apply(item.subnet)})}">Open</a></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <section class="panel">
+            <div class="charts">
+                <div class="chart-card"><canvas class="chart-canvas" data-chart-type="bar" th:attr="data-chart=${asnChartJson},data-title='Top ASN'"></canvas></div>
+                <div class="chart-card"><canvas class="chart-canvas" data-chart-type="donut" th:attr="data-chart=${countryChartJson},data-title='Top Countries'"></canvas></div>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

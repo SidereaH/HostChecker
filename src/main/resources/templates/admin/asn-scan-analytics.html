@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASN Scan Analytics</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}">
+    <script defer th:src="@{/admin/charts.js}"></script>
+    <script defer th:src="@{/admin/tables.js}"></script>
+</head>
+<body>
+<div class="shell">
+    <div th:replace="~{admin/fragments :: sidebar('dashboard')}"></div>
+    <main class="content">
+        <section class="panel">
+            <div class="panel-header">
+                <h2 th:text="${scan.asn + ' ' + (scan.asnName == null ? '' : scan.asnName)}">ASN Analytics</h2>
+                <div>
+                    <a class="pill link-pill" th:href="@{/admin/ip-region/asn-scans/{id}(id=${scan.id})}">Raw detail</a>
+                    <a class="pill link-pill" th:href="@{/admin/ip-region}">Dashboard</a>
+                </div>
+            </div>
+            <div class="response-grid">
+                <article><span>Status</span><strong th:text="${scan.status}">COMPLETED</strong></article>
+                <article><span>Prefixes</span><strong th:text="${scan.prefixCount}">0</strong></article>
+                <article><span>Reachable</span><strong th:text="${scan.reachableCount}">0</strong></article>
+                <article><span>Failed</span><strong th:text="${scan.failedCount}">0</strong></article>
+            </div>
+            <div class="charts">
+                <div class="chart-card"><canvas class="chart-canvas" data-chart-type="donut" th:attr="data-chart=${countryChartJson},data-title='Countries Inside Scan'"></canvas></div>
+                <div class="chart-card"><canvas class="chart-canvas" data-chart-type="bar" th:attr="data-chart=${statusChartJson},data-title='Probe Statuses'"></canvas></div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Subnet Analytics</h2>
+                <p>Одна строка на одну подсеть scan execution с итогом по странам и доступности.</p>
+            </div>
+            <form class="filter-form" method="get" th:action="@{/admin/ip-region/asn-scans/{id}/analytics(id=${scan.id})}">
+                <input type="text" name="country" placeholder="Country / region" th:value="${countryFilter}">
+                <select name="sort">
+                    <option value="hits_desc" th:selected="${sortFilter == null or sortFilter == 'hits_desc'}">Most hits</option>
+                    <option value="hits_asc" th:selected="${sortFilter == 'hits_asc'}">Least hits</option>
+                    <option value="country_asc" th:selected="${sortFilter == 'country_asc'}">Country A-Z</option>
+                    <option value="country_desc" th:selected="${sortFilter == 'country_desc'}">Country Z-A</option>
+                    <option value="subnet_asc" th:selected="${sortFilter == 'subnet_asc'}">Subnet A-Z</option>
+                    <option value="subnet_desc" th:selected="${sortFilter == 'subnet_desc'}">Subnet Z-A</option>
+                    <option value="status_asc" th:selected="${sortFilter == 'status_asc'}">Status A-Z</option>
+                </select>
+                <button type="submit">Apply</button>
+                <a class="pill link-pill" th:href="@{/admin/ip-region/asn-scans/{id}/analytics(id=${scan.id},preset='only_us')}">Only US</a>
+                <a class="pill link-pill" th:href="@{/admin/ip-region/asn-scans/{id}/analytics(id=${scan.id},preset='only_de')}">Only DE</a>
+                <a class="pill link-pill" th:href="@{/admin/ip-region/asn-scans/{id}/analytics(id=${scan.id},preset='mismatch_regions')}">Mismatch regions</a>
+            </form>
+            <div class="table-scroll">
+                <table class="sortable-table">
+                    <thead><tr><th>Subnet</th><th>Sample IP</th><th>Preferred Region</th><th>Preferred %</th><th>Family</th><th>Reachable</th><th>Status</th><th>Top Country</th><th>Hits</th><th>Inspect</th></tr></thead>
+                    <tbody>
+                    <tr th:each="item : ${analyticsRows}">
+                        <td th:text="${item.subnet}">203.0.113.0/24</td>
+                        <td><a class="link-pill" th:href="@{/admin/ip-region/ips/{ip}(ip=${ipLinkEncoder.apply(item.sampleIp)})}" th:text="${item.sampleIp}">203.0.113.1</a></td>
+                        <td th:data-sort-value="${item.topCountry}" th:text="${item.topCountry} ?: 'N/A'">US</td>
+                        <td th:data-sort-value="${item.preferredRegionPercent}">
+                            <div class="confidence-cell">
+                                <div class="confidence-track"><div class="confidence-fill" th:style="'width:' + ${item.preferredRegionPercent} + '%' "></div></div>
+                                <span class="confidence-value" th:text="${item.preferredRegionPercent + '%'}">100%</span>
+                            </div>
+                        </td>
+                        <td th:text="${item.family}">IPV4</td>
+                        <td th:data-sort-value="${item.reachable ? 1 : 0}" th:text="${item.reachable ? 'YES' : 'NO'}">YES</td>
+                        <td th:data-sort-value="${item.status}" th:text="${item.status}">SCANNED</td>
+                        <td th:text="${item.topCountry} ?: 'N/A'">US</td>
+                        <td th:data-sort-value="${item.countryHits}" th:text="${item.countryHits}">4</td>
+                        <td>
+                            <a class="pill link-pill" th:href="@{/admin/ip-region/observations(ip=${item.sampleIp})}">Observations</a>
+                            <a class="pill link-pill" th:if="${item.resolveExecutionId != null}" th:href="@{/admin/ip-region/resolve-history(asn=${scan.asn},subnet=${item.subnet})}">History</a>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<aside th:fragment="sidebar(active)" class="hero">
+    <p class="eyebrow">HostService Admin</p>
+    <h1>IP Region</h1>
+    <p class="lede">Раздельные страницы для dashboard, subnet analytics, observations и истории запросов.</p>
+    <nav class="nav">
+        <a th:classappend="${active == 'dashboard'} ? ' active'" th:href="@{/admin/ip-region}">Dashboard</a>
+        <a th:classappend="${active == 'subnets'} ? ' active'" th:href="@{/admin/ip-region/subnets}">Subnets</a>
+        <a th:classappend="${active == 'observations'} ? ' active'" th:href="@{/admin/ip-region/observations}">Observations</a>
+        <a th:classappend="${active == 'history'} ? ' active'" th:href="@{/admin/ip-region/resolve-history}">Resolve History</a>
+    </nav>
+    <div class="stats-grid">
+        <article class="stat-card">
+            <span class="stat-label">Subnets</span>
+            <strong class="stat-value" th:text="${totalSubnets}">0</strong>
+        </article>
+        <article class="stat-card">
+            <span class="stat-label">Observations</span>
+            <strong class="stat-value" th:text="${totalObservations}">0</strong>
+        </article>
+        <article class="stat-card">
+            <span class="stat-label">Resolve Runs</span>
+            <strong class="stat-value" th:text="${historyCount}">0</strong>
+        </article>
+    </div>
+</aside>
+</body>
+</html>

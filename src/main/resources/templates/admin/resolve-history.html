@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resolve History</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}">
+    <script defer th:src="@{/admin/tables.js}"></script>
+</head>
+<body>
+<div class="shell">
+    <div th:replace="~{admin/fragments :: sidebar('history')}"></div>
+    <main class="content">
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Resolve History</h2>
+                <p>Полная история входящих resolve-запросов с итоговым ASN и затронутыми подсетями.</p>
+                <form class="filter-form" method="get" th:action="@{/admin/ip-region/resolve-history}">
+                    <input type="text" name="asn" placeholder="ASN" th:value="${asnFilter}">
+                    <input type="text" name="subnet" placeholder="Subnet" th:value="${subnetFilter}">
+                    <input type="text" name="country" placeholder="Country / region" th:value="${countryFilter}">
+                    <select name="sort">
+                        <option value="date_desc" th:selected="${sortFilter == null or sortFilter == 'date_desc'}">Latest first</option>
+                        <option value="date_asc" th:selected="${sortFilter == 'date_asc'}">Oldest first</option>
+                        <option value="country_asc" th:selected="${sortFilter == 'country_asc'}">Country A-Z</option>
+                        <option value="country_desc" th:selected="${sortFilter == 'country_desc'}">Country Z-A</option>
+                        <option value="asn_asc" th:selected="${sortFilter == 'asn_asc'}">ASN A-Z</option>
+                    </select>
+                    <button type="submit">Apply Filter</button>
+                </form>
+            </div>
+            <div class="table-scroll">
+                <table class="sortable-table">
+                    <thead><tr><th>Executed At</th><th>Group</th><th>IPv4</th><th>IPv4 Region</th><th>IPv6</th><th>IPv6 Region</th><th>ASN</th><th>Timeout</th><th>Subnets</th><th>Degraded</th></tr></thead>
+                    <tbody>
+                    <tr th:each="item : ${history}">
+                        <td th:data-sort-value="${#temporals.format(item.executedAt, 'yyyyMMddHHmmss')}" th:text="${#temporals.format(item.executedAt, 'yyyy-MM-dd HH:mm:ss')}">2026-03-14 12:00:00</td>
+                        <td th:text="${item.requestGroup}">ALL</td>
+                        <td><a class="link-pill" th:if="${item.resolvedIpv4 != null}" th:href="@{/admin/ip-region/ips/{ip}(ip=${ipLinkEncoder.apply(item.resolvedIpv4)})}" th:text="${item.resolvedIpv4}">203.0.113.19</a></td>
+                        <td th:text="${item.resolvedIpv4PreferredRegion} ?: 'N/A'">US</td>
+                        <td><a class="link-pill" th:if="${item.resolvedIpv6 != null}" th:href="@{/admin/ip-region/ips/{ip}(ip=${ipLinkEncoder.apply(item.resolvedIpv6)})}" th:text="${item.resolvedIpv6}">2001:db8::1</a></td>
+                        <td th:text="${item.resolvedIpv6PreferredRegion} ?: 'N/A'">DE</td>
+                        <td th:text="${item.asn + ' ' + item.asnName}">64500 ISP</td>
+                        <td th:data-sort-value="${item.timeoutSeconds}" th:text="${item.timeoutSeconds}">6</td>
+                        <td><span class="pill" th:each="subnet : ${item.subnets}" th:text="${subnet}">203.0.113.0/24</span></td>
+                        <td th:data-sort-value="${item.degraded ? 1 : 0}" th:text="${item.degraded ? 'YES' : 'NO'}">NO</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

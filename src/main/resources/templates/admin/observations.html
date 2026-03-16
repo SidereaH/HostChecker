@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Observations</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}">
+    <script defer th:src="@{/admin/tables.js}"></script>
+</head>
+<body>
+<div class="shell">
+    <div th:replace="~{admin/fragments :: sidebar('observations')}"></div>
+    <main class="content">
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Observations</h2>
+                <form class="filter-form" method="get" th:action="@{/admin/ip-region/observations}">
+                    <input type="text" name="asn" placeholder="ASN" th:value="${asnFilter}">
+                    <input type="text" name="subnet" placeholder="Subnet" th:value="${subnetFilter}">
+                    <input type="text" name="ip" placeholder="IP" th:value="${ipFilter}">
+                    <input type="text" name="country" placeholder="Country / region" th:value="${countryFilter}">
+                    <select name="sort">
+                        <option value="date_desc" th:selected="${sortFilter == null or sortFilter == 'date_desc'}">Latest first</option>
+                        <option value="date_asc" th:selected="${sortFilter == 'date_asc'}">Oldest first</option>
+                        <option value="country_asc" th:selected="${sortFilter == 'country_asc'}">Country A-Z</option>
+                        <option value="country_desc" th:selected="${sortFilter == 'country_desc'}">Country Z-A</option>
+                        <option value="ip_asc" th:selected="${sortFilter == 'ip_asc'}">IP A-Z</option>
+                        <option value="ip_desc" th:selected="${sortFilter == 'ip_desc'}">IP Z-A</option>
+                    </select>
+                    <button type="submit">Apply Filter</button>
+                </form>
+            </div>
+            <div class="table-scroll">
+                <table class="sortable-table">
+                    <thead><tr><th>IP</th><th>Preferred Region</th><th>Preferred %</th><th>Subnet</th><th>ASN</th><th>Family</th><th>Resolved At</th><th>Providers</th></tr></thead>
+                    <tbody>
+                    <tr th:each="item : ${observations}">
+                        <td><a class="link-pill" th:href="@{/admin/ip-region/ips/{ip}(ip=${ipLinkEncoder.apply(item.ip)})}" th:text="${item.ip}">203.0.113.19</a></td>
+                        <td th:data-sort-value="${item.preferredRegion}" th:text="${item.preferredRegion} ?: 'N/A'">US</td>
+                        <td th:data-sort-value="${item.preferredRegionPercent}">
+                            <div class="confidence-cell">
+                                <div class="confidence-track"><div class="confidence-fill" th:style="'width:' + ${item.preferredRegionPercent} + '%' "></div></div>
+                                <span class="confidence-value" th:text="${item.preferredRegionPercent + '%'}">100%</span>
+                            </div>
+                        </td>
+                        <td th:text="${item.subnet}">203.0.113.0/24</td>
+                        <td th:text="${item.asn}">64500</td>
+                        <td th:text="${item.family}">IPV4</td>
+                        <td th:data-sort-value="${#temporals.format(item.resolvedAt, 'yyyyMMddHHmmss')}" th:text="${#temporals.format(item.resolvedAt, 'yyyy-MM-dd HH:mm:ss')}">2026-03-14 12:00:00</td>
+                        <td>
+                            <span class="pill" th:each="provider : ${item.providers}">
+                                <a th:if="${provider.providerUrl != null}" th:href="${provider.providerUrl}" target="_blank" rel="noopener noreferrer" th:text="${provider.service + ' ' + provider.countryCode}">Google US</a>
+                                <span th:if="${provider.providerUrl == null}" th:text="${provider.service + ' ' + provider.countryCode}">Google US</span>
+                            </span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IP Region Dashboard</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}">
+    <script defer th:src="@{/admin/charts.js}"></script>
+    <script defer th:src="@{/admin/tables.js}"></script>
+</head>
+<body>
+<div class="shell">
+    <div th:replace="~{admin/fragments :: sidebar('dashboard')}"></div>
+    <main class="content">
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Lookup Target IP</h2>
+                <p>Вводишь один IP, сервис проверяет только его, определяет ASN, подсеть и геозоны по всем провайдерам.</p>
+            </div>
+            <form class="resolve-form" th:action="@{/admin/ip-region/resolve}" th:object="${form}" method="post">
+                <label>Target IP<input type="text" th:field="*{targetIp}" placeholder="203.0.113.19 or 2001:db8::1"></label>
+                <label>Group<select th:field="*{group}"><option value="ALL">ALL</option><option value="PRIMARY">PRIMARY</option><option value="CUSTOM">CUSTOM</option><option value="CDN">CDN</option></select></label>
+                <label>Timeout<input type="number" min="1" max="60" th:field="*{timeoutSeconds}"></label>
+                <label>Proxy<input type="text" th:field="*{proxy}" placeholder="host:port"></label>
+                <label>Interface<input type="text" th:field="*{networkInterface}" placeholder="eth0"></label>
+                <label class="check"><input type="checkbox" th:field="*{includeStats}">Include stats</label>
+                <label class="check"><input type="checkbox" th:field="*{includeAsn}">Include ASN</label>
+                <label class="check"><input type="checkbox" th:field="*{includeRaw}">Include raw</label>
+                <button type="submit">Resolve Now</button>
+            </form>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Bulk Lookup</h2>
+                <p>Список IP или CIDR. Один элемент на строку, либо через пробел, запятую или `;`.</p>
+            </div>
+            <form class="resolve-form" th:action="@{/admin/ip-region/resolve-bulk}" th:object="${bulkForm}" method="post">
+                <label>Targets<textarea th:field="*{targets}" rows="6" placeholder="203.0.113.19&#10;198.51.100.0/30&#10;2001:db8::1"></textarea></label>
+                <label>Group<select th:field="*{group}"><option value="ALL">ALL</option><option value="PRIMARY">PRIMARY</option><option value="CUSTOM">CUSTOM</option><option value="CDN">CDN</option></select></label>
+                <label>Timeout<input type="number" min="1" max="60" th:field="*{timeoutSeconds}"></label>
+                <label>Proxy<input type="text" th:field="*{proxy}" placeholder="host:port"></label>
+                <label>Interface<input type="text" th:field="*{networkInterface}" placeholder="eth0"></label>
+                <label class="check"><input type="checkbox" th:field="*{includeStats}">Include stats</label>
+                <label class="check"><input type="checkbox" th:field="*{includeAsn}">Include ASN</label>
+                <label class="check"><input type="checkbox" th:field="*{includeRaw}">Include raw</label>
+                <button type="submit">Resolve Bulk</button>
+            </form>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2>ASN Scan</h2>
+                <p>Берём все анонсированные подсети ASN, выбираем по одному IP, пингуем и запускаем target lookup.</p>
+            </div>
+            <form class="resolve-form" th:action="@{/admin/ip-region/asn-scan}" th:object="${asnScanForm}" method="post">
+                <label>ASN<input type="text" th:field="*{asn}" placeholder="AS15169"></label>
+                <label>Group<select th:field="*{group}"><option value="ALL">ALL</option><option value="PRIMARY">PRIMARY</option><option value="CUSTOM">CUSTOM</option><option value="CDN">CDN</option></select></label>
+                <label>Timeout<input type="number" min="1" max="60" th:field="*{timeoutSeconds}"></label>
+                <label>Ping ms<input type="number" min="100" max="10000" th:field="*{pingTimeoutMillis}"></label>
+                <label>Max prefixes<input type="number" min="1" max="512" th:field="*{maxPrefixes}"></label>
+                <label>Proxy<input type="text" th:field="*{proxy}" placeholder="host:port"></label>
+                <label>Interface<input type="text" th:field="*{networkInterface}" placeholder="eth0"></label>
+                <label class="check"><input type="checkbox" th:field="*{includeStats}">Include stats</label>
+                <label class="check"><input type="checkbox" th:field="*{includeAsn}">Include ASN</label>
+                <label class="check"><input type="checkbox" th:field="*{includeRaw}">Include raw</label>
+                <button type="submit">Run ASN Scan</button>
+            </form>
+        </section>
+
+        <section class="panel" th:if="${latestResponse != null}">
+            <div class="panel-header">
+                <h2>Lookup Result</h2>
+                <p th:text="'ASN ' + ${latestResponse.asn} + ' ' + ${latestResponse.asnName}">ASN</p>
+            </div>
+            <div class="response-grid">
+                <article><span>Target</span><strong th:text="${latestResponse.targetIp}">203.0.113.19</strong></article>
+                <article><span>Subnet</span><strong th:text="${latestResponse.subnet} ?: 'N/A'">203.0.113.0/24</strong></article>
+                <article><span>IPv4</span><strong th:text="${latestResponse.ipv4} ?: 'N/A'">N/A</strong></article>
+                <article><span>IPv6</span><strong th:text="${latestResponse.ipv6} ?: 'N/A'">N/A</strong></article>
+            </div>
+            <details class="result-details" open>
+                <summary>Open full provider result</summary>
+                <div class="table-scroll">
+                    <table class="sortable-table">
+                        <thead><tr><th>Service</th><th>Group</th><th>IPv4</th><th>IPv6</th><th>Status</th><th>Error</th></tr></thead>
+                        <tbody>
+                        <tr th:each="item : ${latestResponse.results.primary}">
+                            <td th:text="${item.service}">Service</td><td th:text="${item.group}">primary</td><td th:text="${item.ipv4} ?: 'N/A'">N/A</td><td th:text="${item.ipv6} ?: 'N/A'">N/A</td><td th:text="${item.status}">SUCCESS</td><td th:text="${item.error} ?: '-'">-</td>
+                        </tr>
+                        <tr th:each="item : ${latestResponse.results.custom}">
+                            <td th:text="${item.service}">Service</td><td th:text="${item.group}">custom</td><td th:text="${item.ipv4} ?: 'N/A'">N/A</td><td th:text="${item.ipv6} ?: 'N/A'">N/A</td><td th:text="${item.status}">SUCCESS</td><td th:text="${item.error} ?: '-'">-</td>
+                        </tr>
+                        <tr th:each="item : ${latestResponse.results.cdn}">
+                            <td th:text="${item.service}">Service</td><td th:text="${item.group}">cdn</td><td th:text="${item.ipv4} ?: 'N/A'">N/A</td><td th:text="${item.ipv6} ?: 'N/A'">N/A</td><td th:text="${item.status}">SUCCESS</td><td th:text="${item.error} ?: '-'">-</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        </section>
+
+        <section class="panel" th:if="${latestResponse != null and latestResponse.stats != null and !#lists.isEmpty(latestResponse.stats.countries)}">
+            <div class="panel-header">
+                <h2>Country Summary</h2>
+                <p>Итоговые страны по target IP с долей совпадений по провайдерам.</p>
+            </div>
+            <div class="country-kpis">
+                <article class="mini-stat">
+                    <span>Top Country</span>
+                    <strong th:text="${latestResponse.stats.countries[0].countryCode + ' ' + latestResponse.stats.countries[0].countryName}">US United States</strong>
+                </article>
+                <article class="mini-stat">
+                    <span>IPv4 Confidence</span>
+                    <strong th:text="${latestResponse.stats.countries[0].ipv4Percent + '%'}">67%</strong>
+                </article>
+                <article class="mini-stat">
+                    <span>IPv6 Confidence</span>
+                    <strong th:text="${latestResponse.stats.countries[0].ipv6Percent + '%'}">0%</strong>
+                </article>
+                <article class="mini-stat">
+                    <span>Countries Seen</span>
+                    <strong th:text="${#lists.size(latestResponse.stats.countries)}">2</strong>
+                </article>
+            </div>
+            <div class="country-summary">
+                <article class="country-card" th:each="item : ${latestResponse.stats.countries}">
+                    <div class="country-head">
+                        <strong th:text="${item.countryCode + ' ' + item.countryName}">US United States</strong>
+                        <span class="pill" th:text="${'IPv4 ' + item.ipv4Percent + '% / IPv6 ' + item.ipv6Percent + '%'}">IPv4 67% / IPv6 0%</span>
+                    </div>
+                    <p class="country-note"
+                       th:text="${'Provider hits: IPv4 ' + item.ipv4Count + ', IPv6 ' + item.ipv6Count}">Provider hits: IPv4 2, IPv6 0</p>
+                    <div class="percent-row">
+                        <span>IPv4</span>
+                        <div class="percent-track">
+                            <div class="percent-fill ipv4-fill" th:style="'width:' + ${item.ipv4Percent} + '%'"></div>
+                        </div>
+                        <strong th:text="${item.ipv4Percent + '% (' + item.ipv4Count + ')'}">67% (2)</strong>
+                    </div>
+                    <div class="percent-row">
+                        <span>IPv6</span>
+                        <div class="percent-track">
+                            <div class="percent-fill ipv6-fill" th:style="'width:' + ${item.ipv6Percent} + '%'"></div>
+                        </div>
+                        <strong th:text="${item.ipv6Percent + '% (' + item.ipv6Count + ')'}">0% (0)</strong>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <section class="panel" th:if="${latestBulkResponse != null}">
+            <div class="panel-header">
+                <h2>Bulk Result</h2>
+                <p th:text="'Expanded targets: ' + ${latestBulkResponse.expandedTargets}">Expanded targets</p>
+            </div>
+            <div class="table-scroll">
+                <table class="sortable-table">
+                    <thead><tr><th>Target</th><th>Family</th><th>Subnet</th><th>ASN</th><th>IPv4</th><th>IPv6</th></tr></thead>
+                    <tbody>
+                    <tr th:each="item : ${latestBulkResponse.results}">
+                        <td th:text="${item.targetIp}">203.0.113.19</td>
+                        <td th:text="${item.targetFamily}">IPV4</td>
+                        <td th:text="${item.subnet} ?: 'N/A'">203.0.113.0/24</td>
+                        <td th:text="${item.asn + ' ' + item.asnName}">64500 ISP</td>
+                        <td th:text="${item.ipv4} ?: 'N/A'">N/A</td>
+                        <td th:text="${item.ipv6} ?: 'N/A'">N/A</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel" th:if="${latestAsnScan != null}">
+            <div class="panel-header">
+                <h2>ASN Scan Result</h2>
+                <p th:text="${latestAsnScan.asn + ' ' + (latestAsnScan.asnName == null ? '' : latestAsnScan.asnName)}">ASN</p>
+            </div>
+            <form class="filter-form" method="get" th:action="@{/admin/ip-region}">
+                <input type="text" name="scanCountry" placeholder="Country / region" th:value="${dashboardScanCountryFilter}">
+                <select name="scanSort">
+                    <option value="hits_desc" th:selected="${dashboardScanSortFilter == null or dashboardScanSortFilter == 'hits_desc'}">Most hits</option>
+                    <option value="hits_asc" th:selected="${dashboardScanSortFilter == 'hits_asc'}">Least hits</option>
+                    <option value="country_asc" th:selected="${dashboardScanSortFilter == 'country_asc'}">Country A-Z</option>
+                    <option value="country_desc" th:selected="${dashboardScanSortFilter == 'country_desc'}">Country Z-A</option>
+                    <option value="subnet_asc" th:selected="${dashboardScanSortFilter == 'subnet_asc'}">Subnet A-Z</option>
+                    <option value="subnet_desc" th:selected="${dashboardScanSortFilter == 'subnet_desc'}">Subnet Z-A</option>
+                    <option value="status_asc" th:selected="${dashboardScanSortFilter == 'status_asc'}">Status A-Z</option>
+                </select>
+                <button type="submit">Apply</button>
+                <a class="pill link-pill" th:href="@{/admin/ip-region(scanPreset='only_us')}">Only US</a>
+                <a class="pill link-pill" th:href="@{/admin/ip-region(scanPreset='only_de')}">Only DE</a>
+                <a class="pill link-pill" th:href="@{/admin/ip-region(scanPreset='mismatch_regions')}">Mismatch regions</a>
+            </form>
+            <div class="response-grid">
+                <article><span>Prefixes</span><strong th:text="${latestAsnScan.prefixCount}">0</strong></article>
+                <article><span>Scanned</span><strong th:text="${latestAsnScan.scannedCount}">0</strong></article>
+                <article><span>Reachable</span><strong th:text="${latestAsnScan.reachableCount}">0</strong></article>
+                <article><span>Failed</span><strong th:text="${latestAsnScan.failedCount}">0</strong></article>
+            </div>
+            <div class="table-scroll">
+                <table class="sortable-table">
+                    <thead><tr><th>Subnet</th><th>Sample IP</th><th>Preferred Region</th><th>Preferred %</th><th>Reachable</th><th>Status</th><th>Observed ASN</th></tr></thead>
+                    <tbody>
+                    <tr th:each="item : ${latestAsnScanRows}">
+                        <td th:text="${item.subnet}">203.0.113.0/24</td>
+                        <td><a class="link-pill" th:href="@{/admin/ip-region/ips/{ip}(ip=${ipLinkEncoder.apply(item.sampleIp)})}" th:text="${item.sampleIp}">203.0.113.1</a></td>
+                        <td th:data-sort-value="${item.topCountry}" th:text="${item.topCountry} ?: 'N/A'">US</td>
+                        <td th:data-sort-value="${item.preferredRegionPercent}">
+                            <div class="confidence-cell">
+                                <div class="confidence-track"><div class="confidence-fill" th:style="'width:' + ${item.preferredRegionPercent} + '%' "></div></div>
+                                <span class="confidence-value" th:text="${item.preferredRegionPercent + '%'}">100%</span>
+                            </div>
+                        </td>
+                        <td th:data-sort-value="${item.reachable ? 1 : 0}" th:text="${item.reachable ? 'YES' : 'NO'}">YES</td>
+                        <td th:data-sort-value="${item.status}" th:text="${item.status}">SCANNED</td>
+                        <td th:text="${latestAsnScan.asn + ' ' + (latestAsnScan.asnName == null ? '' : latestAsnScan.asnName)}">AS64500 ISP</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Distribution</h2>
+                <p>Локальный canvas-рендер без внешних библиотек.</p>
+            </div>
+            <div class="charts">
+                <div class="chart-card">
+                    <canvas class="chart-canvas" data-chart-type="bar" th:attr="data-chart=${asnChartJson},data-title='Observations by ASN'"></canvas>
+                </div>
+                <div class="chart-card">
+                    <canvas class="chart-canvas" data-chart-type="donut" th:attr="data-chart=${countryChartJson},data-title='Country Hits'"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Recent Subnet Checks</h2>
+                <p>Раскрывай строку и переходи в detail, observations и историю конкретной подсети.</p>
+            </div>
+            <form class="filter-form" method="get" th:action="@{/admin/ip-region}">
+                <input type="text" name="subnetCountry" placeholder="Country / region" th:value="${dashboardSubnetCountryFilter}">
+                <select name="subnetSort">
+                    <option value="obs_desc" th:selected="${dashboardSubnetSortFilter == null or dashboardSubnetSortFilter == 'obs_desc'}">Most checks</option>
+                    <option value="obs_asc" th:selected="${dashboardSubnetSortFilter == 'obs_asc'}">Least checks</option>
+                    <option value="country_asc" th:selected="${dashboardSubnetSortFilter == 'country_asc'}">Country A-Z</option>
+                    <option value="country_desc" th:selected="${dashboardSubnetSortFilter == 'country_desc'}">Country Z-A</option>
+                    <option value="asn_asc" th:selected="${dashboardSubnetSortFilter == 'asn_asc'}">ASN A-Z</option>
+                </select>
+                <button type="submit">Apply</button>
+                <a class="pill link-pill" th:href="@{/admin/ip-region(subnetPreset='only_us')}">Only US</a>
+                <a class="pill link-pill" th:href="@{/admin/ip-region(subnetPreset='only_de')}">Only DE</a>
+                <a class="pill link-pill" th:href="@{/admin/ip-region(subnetPreset='mismatch_regions')}">Mismatch regions</a>
+            </form>
+            <div class="table-scroll">
+                <table class="sortable-table">
+                    <thead><tr><th>ASN</th><th>Subnet</th><th>Family</th><th>Obs</th><th>Countries</th><th>Inspect</th></tr></thead>
+                    <tbody>
+                    <tr th:each="item : ${dashboardSubnets}">
+                        <td th:text="${item.asn + ' ' + item.asnName}">64500 ISP</td>
+                        <td th:text="${item.subnet}">203.0.113.0/24</td>
+                        <td th:text="${item.family}">IPV4</td>
+                        <td th:data-sort-value="${item.observationCount}" th:text="${item.observationCount}">2</td>
+                        <td>
+                            <span class="pill" th:each="country : ${item.countryStats}" th:text="${country.countryCode + ' ' + country.hitCount}">US 4</span>
+                        </td>
+                        <td>
+                            <details class="row-details">
+                                <summary>Open</summary>
+                                <div class="detail-actions">
+                                    <a class="pill link-pill" th:href="@{/admin/ip-region/subnets/{asn}/{subnet}(asn=${item.asn},subnet=${subnetLinkEncoder.apply(item.subnet)})}">Subnet detail</a>
+                                    <a class="pill link-pill" th:href="@{/admin/ip-region/observations(asn=${item.asn},subnet=${item.subnet})}">Observations</a>
+                                    <a class="pill link-pill" th:href="@{/admin/ip-region/resolve-history(asn=${item.asn},subnet=${item.subnet})}">Resolve history</a>
+                                    <p class="country-note" th:text="${'First seen ' + #temporals.format(item.firstSeenAt, 'yyyy-MM-dd HH:mm:ss') + ', last seen ' + #temporals.format(item.lastSeenAt, 'yyyy-MM-dd HH:mm:ss')}">Seen</p>
+                                </div>
+                            </details>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Recent ASN Scans</h2>
+                <p>История полных обходов ASN с деталями по каждой подсети.</p>
+            </div>
+            <form class="filter-form" method="get" th:action="@{/admin/ip-region}">
+                <select name="recentScanSort">
+                    <option value="started_desc" th:selected="${dashboardRecentScanSortFilter == null or dashboardRecentScanSortFilter == 'started_desc'}">Latest first</option>
+                    <option value="started_asc" th:selected="${dashboardRecentScanSortFilter == 'started_asc'}">Oldest first</option>
+                    <option value="prefix_desc" th:selected="${dashboardRecentScanSortFilter == 'prefix_desc'}">Most prefixes</option>
+                    <option value="reachable_desc" th:selected="${dashboardRecentScanSortFilter == 'reachable_desc'}">Most reachable</option>
+                    <option value="asn_asc" th:selected="${dashboardRecentScanSortFilter == 'asn_asc'}">ASN A-Z</option>
+                </select>
+                <button type="submit">Apply</button>
+            </form>
+            <div class="table-scroll">
+                <table class="sortable-table">
+                    <thead><tr><th>Started</th><th>ASN</th><th>Status</th><th>Prefixes</th><th>Reachable</th><th>Open</th></tr></thead>
+                    <tbody>
+                    <tr th:each="item : ${recentAsnScans}">
+                        <td th:data-sort-value="${#temporals.format(item.startedAt, 'yyyyMMddHHmmss')}" th:text="${#temporals.format(item.startedAt, 'yyyy-MM-dd HH:mm:ss')}">2026-03-15 12:00:00</td>
+                        <td th:text="${item.asn + ' ' + (item.asnName == null ? '' : item.asnName)}">AS15169 Google</td>
+                        <td th:text="${item.status}">COMPLETED</td>
+                        <td th:data-sort-value="${item.prefixCount}" th:text="${item.prefixCount}">10</td>
+                        <td th:data-sort-value="${item.reachableCount}" th:text="${item.reachableCount}">8</td>
+                        <td>
+                            <a class="pill link-pill" th:href="@{/admin/ip-region/asn-scans/{id}(id=${item.id})}">Detail</a>
+                            <a class="pill link-pill" th:href="@{/admin/ip-region/asn-scans/{id}/analytics(id=${item.id})}">Analytics</a>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

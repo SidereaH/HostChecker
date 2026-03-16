@@ -1,0 +1,53 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: hostservice-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-hostservice}
+      POSTGRES_USER: ${DB_USERNAME:-hostservice}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-hostservice}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-hostservice} -d ${DB_NAME:-hostservice}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hostservice-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-hostservice}
+      DB_USERNAME: ${DB_USERNAME:-hostservice}
+      DB_PASSWORD: ${DB_PASSWORD:-hostservice}
+      DB_DRIVER: org.postgresql.Driver
+      SERVER_PORT: 8080
+      IP_REGION_IPV4_PREFIX: ${IP_REGION_IPV4_PREFIX:-24}
+      IP_REGION_IPV6_PREFIX: ${IP_REGION_IPV6_PREFIX:-48}
+      IPREGISTRY_API_KEY: ${IPREGISTRY_API_KEY:-}
+      GEOAPIFY_API_KEY: ${GEOAPIFY_API_KEY:-}
+      CHATGPT_STATSIG_API_KEY: ${CHATGPT_STATSIG_API_KEY:-client-zUdXdSTygXJdzoE0sWTkP8GKTVsUMF2IRM7ShVO2JAG}
+      IATA_LOOKUP_AUTH: ${IATA_LOOKUP_AUTH:-}
+      IATA_LOOKUP_REFERER: ${IATA_LOOKUP_REFERER:-https://www.air-port-codes.com/}
+      SPOTIFY_API_KEY: ${SPOTIFY_API_KEY:-}
+      SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  postgres_data:

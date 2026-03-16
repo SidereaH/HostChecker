@@ -1,0 +1,381 @@
+spring:
+  application:
+    name: hostservice
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/hostservice}
+    username: ${DB_USERNAME:hostservice}
+    password: ${DB_PASSWORD:hostservice}
+    driver-class-name: ${DB_DRIVER:org.postgresql.Driver}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: false
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+logging:
+  level:
+    root: INFO
+    com.shadowpinger.hostservice: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} level=%-5p logger=%c{1.} trace=%X{traceId:-} msg=%m%n"
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+ip-region:
+  user-agent: ${IP_REGION_USER_AGENT:Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36}
+  client:
+    connect-timeout: 3s
+    response-timeout: 6s
+    retries: 1
+  asn:
+    primary:
+      url: https://ipinfo.check.place/{ip}
+      asn-path: .ASN.AutonomousSystemNumber
+      asn-name-path: .ASN.AutonomousSystemOrganization
+    backup:
+      url: https://geoip.oxl.app/api/ip/{ip}
+      asn-path: .asn
+      asn-name-path: .organization.name
+  asn-scan:
+    prefixes-url: https://stat.ripe.net/data/announced-prefixes/data.json?resource={asn}
+  iata:
+    url: ${IATA_LOOKUP_URL:https://www.air-port-codes.com/api/v1/single}
+    auth-header: ${IATA_LOOKUP_AUTH:}
+    referer: ${IATA_LOOKUP_REFERER:https://www.air-port-codes.com/}
+  storage:
+    ipv4-prefix-length: ${IP_REGION_IPV4_PREFIX:24}
+    ipv6-prefix-length: ${IP_REGION_IPV6_PREFIX:48}
+  ipv6-over-ipv4-services:
+    - IPINFO_IO
+  providers:
+    MAXMIND:
+      service: MaxMind
+      group: PRIMARY
+      order: 10
+      url: https://geoip.maxmind.com/geoip/v2.1/city/me
+      headers:
+        Referer: https://www.maxmind.com
+      parser-type: JSON_PATH
+      parser-expression: .country.iso_code
+    RIPE:
+      service: RIPE
+      group: PRIMARY
+      order: 20
+      url: https://rdap.db.ripe.net/ip/{ip}
+      public-lookup-url: https://stat.ripe.net/app/launchpad?resource={ip}
+      parser-type: JSON_PATH
+      parser-expression: .country
+    IPINFO_IO:
+      service: IPInfo.io
+      group: PRIMARY
+      order: 30
+      url: https://ipinfo.io/widget/demo/{ip}
+      public-lookup-url: https://ipinfo.io/{ip}
+      parser-type: JSON_PATH
+      parser-expression: .data.country
+      transport-ip-version: IPV4
+    CLOUDFLARE:
+      service: Cloudflare
+      group: PRIMARY
+      order: 40
+      url: https://www.cloudflare.com/cdn-cgi/trace
+      parser-type: KEY_VALUE
+      parser-expression: loc
+    IPREGISTRY:
+      service: Ipregistry
+      group: PRIMARY
+      order: 50
+      url: https://api.ipregistry.co/{ip}?hostname=true&key=${IPREGISTRY_API_KEY:}
+      public-lookup-url: https://ipregistry.co/{ip}
+      headers:
+        Origin: https://ipregistry.co
+      parser-type: JSON_PATH
+      parser-expression: .location.country.code
+    IPAPI_CO:
+      service: ipapi.co
+      group: PRIMARY
+      order: 60
+      url: https://ipapi.co/{ip}/json
+      public-lookup-url: https://ipapi.co/{ip}
+      parser-type: JSON_PATH
+      parser-expression: .country
+    IPLOCATION_COM:
+      service: iplocation.com
+      group: PRIMARY
+      order: 70
+      method: POST
+      url: https://iplocation.com
+      body: ip={ip}
+      parser-type: JSON_PATH
+      parser-expression: .country_code
+    COUNTRY_IS:
+      service: country.is
+      group: PRIMARY
+      order: 80
+      url: https://api.country.is/{ip}
+      public-lookup-url: https://api.country.is/{ip}
+      parser-type: JSON_PATH
+      parser-expression: .country
+    GEOAPIFY_COM:
+      service: Geoapify
+      group: PRIMARY
+      order: 90
+      url: https://api.geoapify.com/v1/ipinfo?ip={ip}&apiKey=${GEOAPIFY_API_KEY:}
+      public-lookup-url: https://api.geoapify.com/v1/ipinfo?ip={ip}&apiKey=${GEOAPIFY_API_KEY:}
+      parser-type: JSON_PATH
+      parser-expression: .country.iso_code
+    GEOJS_IO:
+      service: GeoJS
+      group: PRIMARY
+      order: 100
+      url: https://get.geojs.io/v1/ip/country.json?ip={ip}
+      public-lookup-url: https://get.geojs.io/v1/ip/country.json?ip={ip}
+      parser-type: JSON_PATH
+      parser-expression: .[0].country
+    IPAPI_IS:
+      service: ipapi.is
+      group: PRIMARY
+      order: 110
+      url: https://api.ipapi.is/?q={ip}
+      public-lookup-url: https://api.ipapi.is/?q={ip}
+      parser-type: JSON_PATH
+      parser-expression: .location.country_code
+    IPBASE_COM:
+      service: ipbase.com
+      group: PRIMARY
+      order: 120
+      url: https://api.ipbase.com/v2/info?ip={ip}
+      public-lookup-url: https://api.ipbase.com/v2/info?ip={ip}
+      parser-type: JSON_PATH
+      parser-expression: .data.location.country.alpha2
+    IPQUERY_IO:
+      service: ipquery.io
+      group: PRIMARY
+      order: 130
+      url: https://api.ipquery.io/{ip}
+      public-lookup-url: https://api.ipquery.io/{ip}
+      parser-type: JSON_PATH
+      parser-expression: .location.country_code
+    IPWHO_IS:
+      service: ipwho.is
+      group: PRIMARY
+      order: 140
+      url: https://ipwho.is/{ip}
+      public-lookup-url: https://ipwho.is/{ip}
+      parser-type: JSON_PATH
+      parser-expression: .country_code
+    IPAPI_COM:
+      service: ip-api.com
+      group: PRIMARY
+      order: 150
+      url: https://demo.ip-api.com/json/{ip}?fields=countryCode
+      public-lookup-url: https://demo.ip-api.com/json/{ip}?fields=countryCode
+      headers:
+        Origin: https://ip-api.com
+      parser-type: JSON_PATH
+      parser-expression: .countryCode
+    TWO_IP:
+      service: 2ip.io
+      group: PRIMARY
+      order: 160
+      url: https://api.2ip.io
+      parser-type: JSON_PATH
+      parser-expression: .code
+
+    GOOGLE:
+      service: Google
+      group: CUSTOM
+      order: 210
+      url: https://www.google.com
+      custom-provider-bean: googleProvider
+    GOOGLE_SEARCH_CAPTCHA:
+      service: Google Search Captcha
+      group: CUSTOM
+      order: 220
+      enabled: false
+      url: https://www.google.com/search?q=cats
+      parser-type: REGEX
+      parser-expression: unusual traffic from
+      include-in-stats: false
+    YOUTUBE:
+      service: YouTube
+      group: CUSTOM
+      order: 230
+      url: https://www.youtube.com
+      custom-provider-bean: youtubeProvider
+    YOUTUBE_PREMIUM:
+      service: YouTube Premium
+      group: CUSTOM
+      order: 240
+      enabled: false
+      url: https://www.youtube.com/premium
+      include-in-stats: false
+    YOUTUBE_MUSIC:
+      service: YouTube Music
+      group: CUSTOM
+      order: 250
+      enabled: false
+      url: https://music.youtube.com/
+      include-in-stats: false
+    TWITCH:
+      service: Twitch
+      group: CUSTOM
+      order: 260
+      method: POST
+      url: https://gql.twitch.tv/gql
+      headers:
+        Client-Id: kimne78kx3ncx6brgo4mv6wki5h1ko
+      body: '[{"operationName":"VerifyEmail_CurrentUser","variables":{},"extensions":{"persistedQuery":{"version":1,"sha256Hash":"f9e7dcdf7e99c314c82d8f7f725fab5f99d1df3d7359b53c9ae122deec590198"}}}]'
+      parser-type: JSON_PATH
+      parser-expression: .[0].data.requestInfo.countryCode
+    CHATGPT:
+      service: ChatGPT
+      group: CUSTOM
+      order: 270
+      method: POST
+      url: https://ab.chatgpt.com/v1/initialize
+      headers:
+        Statsig-Api-Key: ${CHATGPT_STATSIG_API_KEY:client-zUdXdSTygXJdzoE0sWTkP8GKTVsUMF2IRM7ShVO2JAG}
+      body: "{}"
+      parser-type: JSON_PATH
+      parser-expression: .derived_fields.country
+    NETFLIX:
+      service: Netflix
+      group: CUSTOM
+      order: 280
+      url: https://api.fast.com/netflix/speedtest/v2?https=true&token=YXNkZmFzZGxmbnNkYWZoYXNkZmhrYWxm&urlCount=1
+      parser-type: JSON_PATH
+      parser-expression: .client.location.country
+    SPOTIFY:
+      service: Spotify
+      group: CUSTOM
+      order: 290
+      url: https://accounts.spotify.com/status
+      parser-type: REGEX
+      parser-expression: "geoLocationCountryCode\\\":\\\"([A-Z]{2})\\\""
+    SPOTIFY_SIGNUP:
+      service: Spotify Signup
+      group: CUSTOM
+      order: 300
+      enabled: false
+      method: GET
+      url: https://spclient.wg.spotify.com/signup/public/v1/account/?validate=1&key=${SPOTIFY_API_KEY:}
+      include-in-stats: false
+    DEEZER:
+      service: Deezer
+      group: CUSTOM
+      order: 310
+      url: https://www.deezer.com/en/offers
+      parser-type: REGEX
+      parser-expression: "'country'[: ]+'([A-Z]{2})'"
+    REDDIT:
+      service: Reddit
+      group: CUSTOM
+      order: 320
+      url: https://gql-fed.reddit.com
+      custom-provider-bean: redditProvider
+    REDDIT_GUEST_ACCESS:
+      service: Reddit (Guest Access)
+      group: CUSTOM
+      order: 330
+      enabled: false
+      url: https://www.reddit.com
+      include-in-stats: false
+    AMAZON_PRIME:
+      service: Amazon Prime
+      group: CUSTOM
+      order: 340
+      url: https://www.primevideo.com
+      parser-type: REGEX
+      parser-expression: "\"currentTerritory\":\"([A-Z]{2})"
+    APPLE:
+      service: Apple
+      group: CUSTOM
+      order: 350
+      url: https://gspe1-ssl.ls.apple.com/pep/gcc
+      parser-type: RAW
+    STEAM:
+      service: Steam
+      group: CUSTOM
+      order: 360
+      enabled: false
+      url: https://store.steampowered.com
+    PLAYSTATION:
+      service: PlayStation
+      group: CUSTOM
+      order: 370
+      enabled: false
+      url: https://www.playstation.com
+    TIKTOK:
+      service: TikTok
+      group: CUSTOM
+      order: 380
+      url: https://www.tiktok.com/api/v1/web-cookie-privacy/config?appId=1988
+      parser-type: JSON_PATH
+      parser-expression: .body.appProps.region
+    OOKLA_SPEEDTEST:
+      service: Ookla Speedtest
+      group: CUSTOM
+      order: 390
+      url: https://www.speedtest.net/api/js/config-sdk
+      parser-type: JSON_PATH
+      parser-expression: .location.countryCode
+    JETBRAINS:
+      service: JetBrains
+      group: CUSTOM
+      order: 400
+      url: https://data.services.jetbrains.com/geo
+      parser-type: JSON_PATH
+      parser-expression: .code
+    BING:
+      service: Microsoft (Bing)
+      group: CUSTOM
+      order: 410
+      url: https://www.bing.com/search?q=cats
+      parser-type: REGEX
+      parser-expression: "Region\\\\s*:\\\\s*\\\"([A-Z]{2})"
+
+    YOUTUBE_CDN:
+      service: YouTube CDN
+      group: CDN
+      order: 510
+      url: https://redirector.googlevideo.com/report_mapping?di=no
+      custom-provider-bean: youtubeCdnProvider
+    NETFLIX_CDN:
+      service: Netflix CDN
+      group: CDN
+      order: 520
+      url: https://api.fast.com/netflix/speedtest/v2?https=true&token=YXNkZmFzZGxmbnNkYWZoYXNkZmhrYWxm&urlCount=1
+      parser-type: JSON_PATH
+      parser-expression: .targets[0].location.country
