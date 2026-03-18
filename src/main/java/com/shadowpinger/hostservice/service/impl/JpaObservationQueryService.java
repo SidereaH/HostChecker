@@ -70,7 +70,7 @@ public class JpaObservationQueryService implements ObservationQueryService {
         String normalizedAsn = normalize(asn);
         String normalizedSubnet = normalize(subnet);
         return mapResolveHistory(resolveExecutionRepository.findAll().stream()
-                .filter(entity -> normalizedAsn == null || containsIgnoreCase(entity.getAsn(), normalizedAsn))
+                .filter(entity -> normalizedAsn == null || matchesHosting(entity.getAsn(), entity.getAsnName(), normalizedAsn))
                 .filter(entity -> normalizedSubnet == null || entity.getObservations().stream()
                         .map(com.shadowpinger.hostservice.persistence.entity.IpObservationEntity::getSubnet)
                         .anyMatch(value -> containsIgnoreCase(value, normalizedSubnet)))
@@ -217,51 +217,46 @@ public class JpaObservationQueryService implements ObservationQueryService {
         String normalizedAsn = normalize(asn);
         String normalizedSubnet = normalize(subnet);
         String normalizedIp = normalize(ip);
+        List<com.shadowpinger.hostservice.persistence.entity.AsnSubnetEntity> source;
         if (normalizedIp != null) {
-            return selectObservationEntities(normalizedAsn, normalizedSubnet, normalizedIp).stream()
+            source = selectObservationEntities(null, normalizedSubnet, normalizedIp).stream()
                     .map(com.shadowpinger.hostservice.persistence.entity.IpObservationEntity::getAsnSubnet)
                     .distinct()
                     .sorted(Comparator.comparingLong(entity -> -entity.getObservationCount()))
                     .toList();
+        } else if (normalizedSubnet != null) {
+            source = asnSubnetRepository.findBySubnetContainingIgnoreCase(normalizedSubnet);
+        } else {
+            source = asnSubnetRepository.findAll();
         }
-        if (normalizedAsn != null && normalizedSubnet != null) {
-            return asnSubnetRepository.findByAsnContainingIgnoreCaseAndSubnetContainingIgnoreCase(normalizedAsn, normalizedSubnet);
+        if (normalizedAsn == null) {
+            return source;
         }
-        if (normalizedAsn != null) {
-            return asnSubnetRepository.findByAsnContainingIgnoreCase(normalizedAsn);
-        }
-        if (normalizedSubnet != null) {
-            return asnSubnetRepository.findBySubnetContainingIgnoreCase(normalizedSubnet);
-        }
-        return asnSubnetRepository.findAll();
+        return source.stream()
+                .filter(entity -> matchesHosting(entity.getAsn(), entity.getAsnName(), normalizedAsn))
+                .toList();
     }
 
     private List<com.shadowpinger.hostservice.persistence.entity.IpObservationEntity> selectObservationEntities(String asn, String subnet, String ip) {
         String normalizedAsn = normalize(asn);
         String normalizedSubnet = normalize(subnet);
         String normalizedIp = normalize(ip);
-        if (normalizedAsn != null && normalizedSubnet != null && normalizedIp != null) {
-            return ipObservationRepository.findByAsnSubnet_AsnContainingIgnoreCaseAndSubnetContainingIgnoreCaseAndIpContainingIgnoreCase(normalizedAsn, normalizedSubnet, normalizedIp);
-        }
-        if (normalizedAsn != null && normalizedIp != null) {
-            return ipObservationRepository.findByAsnSubnet_AsnContainingIgnoreCaseAndIpContainingIgnoreCase(normalizedAsn, normalizedIp);
-        }
+        List<com.shadowpinger.hostservice.persistence.entity.IpObservationEntity> source;
         if (normalizedSubnet != null && normalizedIp != null) {
-            return ipObservationRepository.findBySubnetContainingIgnoreCaseAndIpContainingIgnoreCase(normalizedSubnet, normalizedIp);
+            source = ipObservationRepository.findBySubnetContainingIgnoreCaseAndIpContainingIgnoreCase(normalizedSubnet, normalizedIp);
+        } else if (normalizedIp != null) {
+            source = ipObservationRepository.findByIpContainingIgnoreCase(normalizedIp);
+        } else if (normalizedSubnet != null) {
+            source = ipObservationRepository.findBySubnetContainingIgnoreCase(normalizedSubnet);
+        } else {
+            source = ipObservationRepository.findAll();
         }
-        if (normalizedAsn != null && normalizedSubnet != null) {
-            return ipObservationRepository.findByAsnSubnet_AsnContainingIgnoreCaseAndSubnetContainingIgnoreCase(normalizedAsn, normalizedSubnet);
+        if (normalizedAsn == null) {
+            return source;
         }
-        if (normalizedIp != null) {
-            return ipObservationRepository.findByIpContainingIgnoreCase(normalizedIp);
-        }
-        if (normalizedAsn != null) {
-            return ipObservationRepository.findByAsnSubnet_AsnContainingIgnoreCase(normalizedAsn);
-        }
-        if (normalizedSubnet != null) {
-            return ipObservationRepository.findBySubnetContainingIgnoreCase(normalizedSubnet);
-        }
-        return ipObservationRepository.findAll();
+        return source.stream()
+                .filter(entity -> matchesHosting(entity.getAsnSubnet().getAsn(), entity.getAsnSubnet().getAsnName(), normalizedAsn))
+                .toList();
     }
 
     private String normalize(String value) {
@@ -270,6 +265,10 @@ public class JpaObservationQueryService implements ObservationQueryService {
 
     private boolean containsIgnoreCase(String source, String part) {
         return source != null && source.toLowerCase().contains(part.toLowerCase());
+    }
+
+    private boolean matchesHosting(String asn, String asnName, String filter) {
+        return containsIgnoreCase(asn, filter) || containsIgnoreCase(asnName, filter);
     }
 
     private boolean equalsValue(String left, String right) {

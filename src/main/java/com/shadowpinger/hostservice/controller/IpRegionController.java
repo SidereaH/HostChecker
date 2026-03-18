@@ -6,15 +6,20 @@ import com.shadowpinger.hostservice.dto.AsnScanExecutionView;
 import com.shadowpinger.hostservice.dto.AsnScanRequest;
 import com.shadowpinger.hostservice.dto.IpObservationView;
 import com.shadowpinger.hostservice.dto.SubnetAggregateView;
+import com.shadowpinger.hostservice.dto.SubnetCountryStatView;
 import com.shadowpinger.hostservice.dto.TargetIpLookupRequest;
 import com.shadowpinger.hostservice.dto.TargetIpLookupResponse;
 import com.shadowpinger.hostservice.service.IpRegionResolveService;
 import com.shadowpinger.hostservice.service.AsnScanService;
 import com.shadowpinger.hostservice.service.ObservationQueryService;
 import com.shadowpinger.hostservice.service.TargetExpansionService;
+import com.shadowpinger.hostservice.util.HostingReportExcelBuilder;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -24,6 +29,9 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @RestController
@@ -35,15 +43,18 @@ public class IpRegionController {
     private final AsnScanService asnScanService;
     private final ObservationQueryService observationQueryService;
     private final TargetExpansionService targetExpansionService;
+    private final HostingReportExcelBuilder hostingReportExcelBuilder;
 
     public IpRegionController(IpRegionResolveService resolveService,
                               AsnScanService asnScanService,
                               ObservationQueryService observationQueryService,
-                              TargetExpansionService targetExpansionService) {
+                              TargetExpansionService targetExpansionService,
+                              HostingReportExcelBuilder hostingReportExcelBuilder) {
         this.resolveService = resolveService;
         this.asnScanService = asnScanService;
         this.observationQueryService = observationQueryService;
         this.targetExpansionService = targetExpansionService;
+        this.hostingReportExcelBuilder = hostingReportExcelBuilder;
     }
 
     @PostMapping("/resolve")
@@ -130,5 +141,41 @@ public class IpRegionController {
             @RequestParam(required = false) String ip) {
         return Mono.fromCallable(() -> observationQueryService.searchObservations(asn, subnet, ip))
                 .subscribeOn(Schedulers.boundedElastic());
+    }
+
+    @GetMapping(value = "/report.xlsx", produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    @Operation(summary = "Download hosting check report in xlsx format")
+    public Mono<ResponseEntity<byte[]>> downloadReport(
+            @RequestParam(required = false) String asn,
+            @RequestParam(required = false) String subnet,
+            @RequestParam(required = false) String ip,
+            @RequestParam(required = false) String country) {
+        return Mono.fromCallable(() -> {
+                    List<SubnetAggregateView> rows = observationQueryService.searchSubnetAggregates(asn, subnet, ip);
+                    String normalizedCountry = normalize(country);
+                    if (normalizedCountry != null) {
+                        rows = rows.stream()
+                                .filter(item -> item.countryStats().stream()
+                                        .anyMatch(stat -> containsIgnoreCase(stat.countryCode(), normalizedCountry)
+                                                || containsIgnoreCase(stat.countryName(), normalizedCountry)))
+                                .toList();
+                    }
+                    byte[] body = hostingReportExcelBuilder.build(rows);
+                    String fileName = "hosting-report-" + ZonedDateTime.now(ZoneOffset.UTC)
+                            .format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".xlsx";
+                    return ResponseEntity.ok()
+                            .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\"")
+                            .body(body);
+                })
+                .subscribeOn(Schedulers.boundedElastic());
+    }
+
+    private String normalize(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private boolean containsIgnoreCase(String source, String part) {
+        return source != null && part != null && source.toLowerCase().contains(part.toLowerCase());
     }
 }

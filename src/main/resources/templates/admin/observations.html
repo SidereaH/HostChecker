@@ -15,7 +15,7 @@
             <div class="panel-header">
                 <h2>Observations</h2>
                 <form class="filter-form" method="get" th:action="@{/admin/ip-region/observations}">
-                    <input type="text" name="asn" placeholder="ASN" th:value="${asnFilter}">
+                    <input type="text" name="asn" placeholder="ASN / Hosting" th:value="${asnFilter}">
                     <input type="text" name="subnet" placeholder="Subnet" th:value="${subnetFilter}">
                     <input type="text" name="ip" placeholder="IP" th:value="${ipFilter}">
                     <input type="text" name="country" placeholder="Country / region" th:value="${countryFilter}">
@@ -28,6 +28,8 @@
                         <option value="ip_desc" th:selected="${sortFilter == 'ip_desc'}">IP Z-A</option>
                     </select>
                     <button type="submit">Apply Filter</button>
+                    <a class="pill link-pill"
+                       th:href="@{/api/v1/ip-region/report.xlsx(asn=${asnFilter},subnet=${subnetFilter},ip=${ipFilter},country=${countryFilter})}">Скачать Excel</a>
                 </form>
             </div>
             <div class="table-scroll">

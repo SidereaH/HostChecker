@@ -58,11 +58,13 @@ class JpaObservationQueryServiceTest {
     @Test
     void shouldFilterSubnetAggregatesByAsnAndSubnet() {
         var byAsn = queryService.searchSubnetAggregates("64500", null, null);
+        var byHostingName = queryService.searchSubnetAggregates("Another ISP", null, null);
         var bySubnet = queryService.searchSubnetAggregates(null, "198.51.100.0/24", null);
         var byIp = queryService.searchSubnetAggregates(null, null, "198.51.100.7");
         var combined = queryService.searchSubnetAggregates("64500", "203.0.113.0/24", null);
 
         assertThat(byAsn).extracting(it -> it.asn()).containsOnly("64500");
+        assertThat(byHostingName).extracting(it -> it.asnName()).containsOnly("Another ISP");
         assertThat(bySubnet).extracting(it -> it.subnet()).containsOnly("198.51.100.0/24");
         assertThat(byIp).extracting(it -> it.subnet()).containsOnly("198.51.100.0/24");
         assertThat(combined).hasSize(1);
@@ -72,11 +74,13 @@ class JpaObservationQueryServiceTest {
     @Test
     void shouldFilterObservationsByAsnAndSubnet() {
         var byAsn = queryService.searchObservations("64501", null, null);
+        var byHostingName = queryService.searchObservations("Another ISP", null, null);
         var bySubnet = queryService.searchObservations(null, "203.0.113.0/24", null);
         var byIp = queryService.searchObservations(null, null, "203.0.113.19");
         var combined = queryService.searchObservations("64501", "198.51.100.0/24", "198.51.100.7");
 
         assertThat(byAsn).extracting(it -> it.asn()).containsOnly("64501");
+        assertThat(byHostingName).extracting(it -> it.asnName()).containsOnly("Another ISP");
         assertThat(bySubnet).extracting(it -> it.subnet()).contains("203.0.113.0/24");
         assertThat(byIp).extracting(it -> it.ip()).containsOnly("203.0.113.19");
         assertThat(combined).hasSize(1);

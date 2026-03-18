@@ -16,7 +16,7 @@
                 <h2>Resolve History</h2>
                 <p>Полная история входящих resolve-запросов с итоговым ASN и затронутыми подсетями.</p>
                 <form class="filter-form" method="get" th:action="@{/admin/ip-region/resolve-history}">
-                    <input type="text" name="asn" placeholder="ASN" th:value="${asnFilter}">
+                    <input type="text" name="asn" placeholder="ASN / Hosting" th:value="${asnFilter}">
                     <input type="text" name="subnet" placeholder="Subnet" th:value="${subnetFilter}">
                     <input type="text" name="country" placeholder="Country / region" th:value="${countryFilter}">
                     <select name="sort">
@@ -27,6 +27,8 @@
                         <option value="asn_asc" th:selected="${sortFilter == 'asn_asc'}">ASN A-Z</option>
                     </select>
                     <button type="submit">Apply Filter</button>
+                    <a class="pill link-pill"
+                       th:href="@{/api/v1/ip-region/report.xlsx(asn=${asnFilter},subnet=${subnetFilter},country=${countryFilter})}">Скачать Excel</a>
                 </form>
             </div>
             <div class="table-scroll">

@@ -17,6 +17,7 @@
                 <div>
                     <a class="pill link-pill" th:href="@{/admin/ip-region/asn-scans/{id}/analytics(id=${scan.id})}">Open analytics</a>
                     <a class="pill link-pill" th:href="@{/admin/ip-region}">Back to dashboard</a>
+                    <a class="pill link-pill" th:href="@{/api/v1/ip-region/report.xlsx(asn=${scan.asn},country=${countryFilter})}">Скачать Excel</a>
                 </div>
             </div>
             <div class="response-grid">

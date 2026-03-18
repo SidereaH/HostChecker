@@ -12,6 +12,8 @@ import com.shadowpinger.hostservice.service.IpRegionResolveService;
 import com.shadowpinger.hostservice.service.AsnScanService;
 import com.shadowpinger.hostservice.service.ObservationQueryService;
 import com.shadowpinger.hostservice.service.TargetExpansionService;
+import com.shadowpinger.hostservice.util.HostingReportExcelBuilder;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +23,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
+import java.io.ByteArrayInputStream;
 import java.util.List;
 import java.util.Map;
 
@@ -43,6 +46,9 @@ class IpRegionControllerTest {
 
     @MockBean
     private TargetExpansionService targetExpansionService;
+
+    @MockBean
+    private HostingReportExcelBuilder hostingReportExcelBuilder;
 
     @Test
     void shouldServeResolveEndpoint() {
@@ -185,5 +191,80 @@ class IpRegionControllerTest {
                 .expectBody()
                 .jsonPath("$[0].ip").isEqualTo("203.0.113.19")
                 .jsonPath("$[0].providers[0].service").isEqualTo("Google");
+    }
+
+    @Test
+    void shouldDownloadHostingReportAsExcel() {
+        byte[] workbookBytes = createWorkbookBytes();
+        when(observationQueryService.searchSubnetAggregates("64500", "203.0.113.0/24", "203.0.113.19"))
+                .thenReturn(List.of(
+                        new SubnetAggregateView(
+                                1L,
+                                "64500",
+                                "Example ISP",
+                                "203.0.113.0/24",
+                                "IPV4",
+                                2,
+                                java.time.Instant.parse("2026-03-14T12:00:00Z"),
+                                java.time.Instant.parse("2026-03-14T12:05:00Z"),
+                                100,
+                                List.of(new SubnetCountryStatView("US", "United States", 4))
+                        ),
+                        new SubnetAggregateView(
+                                2L,
+                                "64501",
+                                "Other ISP",
+                                "198.51.100.0/24",
+                                "IPV4",
+                                2,
+                                java.time.Instant.parse("2026-03-14T12:00:00Z"),
+                                java.time.Instant.parse("2026-03-14T12:05:00Z"),
+                                100,
+                                List.of(new SubnetCountryStatView("DE", "Germany", 4))
+                        )
+                ));
+        when(hostingReportExcelBuilder.build(ArgumentMatchers.argThat(list ->
+                list.size() == 1 && "203.0.113.0/24".equals(list.getFirst().subnet())
+        ))).thenReturn(workbookBytes);
+
+        byte[] response = webTestClient.get()
+                .uri("/api/v1/ip-region/report.xlsx?asn=64500&subnet=203.0.113.0/24&ip=203.0.113.19&country=US")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                .expectHeader().valueMatches("Content-Disposition", "attachment; filename=\"hosting-report-.*\\.xlsx\"")
+                .expectBody(byte[].class)
+                .returnResult()
+                .getResponseBody();
+
+        org.assertj.core.api.Assertions.assertThat(response).isNotNull();
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(response))) {
+            var sheet = workbook.getSheetAt(0);
+            org.assertj.core.api.Assertions.assertThat(sheet.getRow(0).getCell(0).getStringCellValue()).isEqualTo("Хостинг");
+            org.assertj.core.api.Assertions.assertThat(sheet.getRow(1).getCell(2).getStringCellValue()).isEqualTo("203.0.113.0/24");
+        } catch (Exception exception) {
+            throw new RuntimeException(exception);
+        }
+    }
+
+    private byte[] createWorkbookBytes() {
+        try (XSSFWorkbook workbook = new XSSFWorkbook();
+             java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream()) {
+            var sheet = workbook.createSheet("Hosting Report");
+            var header = sheet.createRow(0);
+            header.createCell(0).setCellValue("Хостинг");
+            header.createCell(1).setCellValue("Страна");
+            header.createCell(2).setCellValue("Подсеть");
+            header.createCell(3).setCellValue("% основного гео");
+            var row = sheet.createRow(1);
+            row.createCell(0).setCellValue("Example ISP");
+            row.createCell(1).setCellValue("United States (US)");
+            row.createCell(2).setCellValue("203.0.113.0/24");
+            row.createCell(3).setCellValue("100.0%");
+            workbook.write(output);
+            return output.toByteArray();
+        } catch (Exception exception) {
+            throw new RuntimeException(exception);
+        }
     }
 }

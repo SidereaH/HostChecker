@@ -104,6 +104,8 @@ class AdminControllerTest {
                     org.assertj.core.api.Assertions.assertThat(body).contains("Subnet Aggregates");
                     org.assertj.core.api.Assertions.assertThat(body).contains("203.0.113.0/24");
                     org.assertj.core.api.Assertions.assertThat(body).contains("/admin/charts.js");
+                    org.assertj.core.api.Assertions.assertThat(body).contains("Скачать Excel");
+                    org.assertj.core.api.Assertions.assertThat(body).contains("/api/v1/ip-region/report.xlsx");
                 });
     }
 

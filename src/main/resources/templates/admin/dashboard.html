@@ -71,7 +71,11 @@
         <section class="panel" th:if="${latestResponse != null}">
             <div class="panel-header">
                 <h2>Lookup Result</h2>
-                <p th:text="'ASN ' + ${latestResponse.asn} + ' ' + ${latestResponse.asnName}">ASN</p>
+                <div>
+                    <p th:text="'ASN ' + ${latestResponse.asn} + ' ' + ${latestResponse.asnName}">ASN</p>
+                    <a class="pill link-pill"
+                       th:href="@{/api/v1/ip-region/report.xlsx(asn=${latestResponse.asn},subnet=${latestResponse.subnet},ip=${latestResponse.targetIp})}">Скачать Excel</a>
+                </div>
             </div>
             <div class="response-grid">
                 <article><span>Target</span><strong th:text="${latestResponse.targetIp}">203.0.113.19</strong></article>
@@ -174,7 +178,11 @@
         <section class="panel" th:if="${latestAsnScan != null}">
             <div class="panel-header">
                 <h2>ASN Scan Result</h2>
-                <p th:text="${latestAsnScan.asn + ' ' + (latestAsnScan.asnName == null ? '' : latestAsnScan.asnName)}">ASN</p>
+                <div>
+                    <p th:text="${latestAsnScan.asn + ' ' + (latestAsnScan.asnName == null ? '' : latestAsnScan.asnName)}">ASN</p>
+                    <a class="pill link-pill"
+                       th:href="@{/api/v1/ip-region/report.xlsx(asn=${latestAsnScan.asn})}">Скачать Excel</a>
+                </div>
             </div>
             <form class="filter-form" method="get" th:action="@{/admin/ip-region}">
                 <input type="text" name="scanCountry" placeholder="Country / region" th:value="${dashboardScanCountryFilter}">
@@ -254,6 +262,8 @@
                 <a class="pill link-pill" th:href="@{/admin/ip-region(subnetPreset='only_us')}">Only US</a>
                 <a class="pill link-pill" th:href="@{/admin/ip-region(subnetPreset='only_de')}">Only DE</a>
                 <a class="pill link-pill" th:href="@{/admin/ip-region(subnetPreset='mismatch_regions')}">Mismatch regions</a>
+                <a class="pill link-pill"
+                   th:href="@{/api/v1/ip-region/report.xlsx(country=${dashboardSubnetCountryFilter})}">Скачать Excel</a>
             </form>
             <div class="table-scroll">
                 <table class="sortable-table">
